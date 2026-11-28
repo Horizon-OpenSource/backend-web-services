@@ -5,7 +5,7 @@ RESTful Web Services for EcoTrack, developed with Java and Spring Boot by the Ho
 | Bounded context | Package | Main resources |
 | --- | --- | --- |
 | Emissions Management | `emissions` | `/api/v1/emission-sources`, `/api/v1/activity-data` |
-| Carbon Footprint Calculation | `carbonfootprint` | `/api/v1/emission-factors`, `/api/v1/footprint-calculations` |
+| Carbon Footprint Calculation | `carbonfootprint` | `/api/v1/emission-factors`, `/api/v1/factor-assignments`, `/api/v1/footprint-calculations` |
 | Organization Management | `organization` | `/api/v1/organizations` |
 | Analytics & Reports | `analytics` | `/api/v1/analytics` |
 
@@ -74,3 +74,42 @@ Business rules:
 - A period must be a valid `YYYY-MM`; quantity must be positive, with at most 12 integer and 6 fractional digits. Accepted origins are `MANUAL`, `CSV` and `API`.
 - A source with activity data cannot be deleted (409); delete its activity data first.
 - Creation returns 201 with a `Location` header, deletion returns 204, invalid requests return 400 and missing records return 404.
+
+## Carbon Footprint Calculation API
+
+| Resource | Methods | Notes |
+| --- | --- | --- |
+| `/api/v1/emission-factors` | POST, GET (`scope`) | Emission factors with their scope, unit, value and source |
+| `/api/v1/emission-factors/{id}` | GET, PUT, DELETE | A factor selected for activity data cannot be deleted (409) |
+| `/api/v1/factor-assignments` | GET (`organizationId`) | Factor selected for each activity data record (US-46) |
+| `/api/v1/factor-assignments/{activityDataId}` | PUT, DELETE (`organizationId`) | Only factors with the same scope and unit are accepted (400 otherwise) |
+| `/api/v1/footprint-calculations` | POST, GET (`organizationId`, `period`) | Calculates a period (US-34) or lists every calculation, newest first |
+| `/api/v1/footprint-calculations/latest` | GET (`organizationId`) | Latest calculation of each period, with its items |
+| `/api/v1/footprint-calculations/results` | GET (`organizationId`, `period`) | Total and results by scope of a period (US-35, US-36) |
+| `/api/v1/footprint-calculations/history` | GET (`organizationId`) | Every calculation, including recalculations (US-37) |
+
+Calculate a period:
+
+```json
+{ "organizationId": 1, "period": "2026-10" }
+```
+
+How the official calculation works:
+
+1. The backend reads the activity data of the period from Emissions Management through the `EmissionsContextFacade` (anti-corruption layer `ExternalEmissionsService`). The client does not send quantities or scopes.
+2. Each record uses the emission factor selected for it. Emissions = quantity × factor value, in kgCO2e.
+3. The calculation is all-or-nothing. If the period has no activity data, or a record has no factor or an incompatible one, nothing is saved and the API answers **422** with every pending item:
+
+```json
+{
+  "error": "Unprocessable Content",
+  "period": "2026-10",
+  "pending": [{ "reason": "MISSING_FACTOR", "activityDataId": "<id>", "sourceName": "Grid electricity" }]
+}
+```
+
+4. Every calculation is kept as history; the results of a period are those of its latest calculation.
+
+Other bounded contexts (Analytics & Reports, Goals & Reduction Plans) read the official results through `CarbonFootprintContextFacade` (`resultOf`, `resultsOf`), which returns the total and the emissions of each scope in kgCO2e.
+
+The optional `ecotrack.carbon-footprint.demo-data=true` property loads illustrative emission factors into an empty database. It is disabled by default; register the official factors of the organization through the API.
