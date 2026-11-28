@@ -1,6 +1,9 @@
 package com.horizon.ecotrack.platform.carbonfootprint.interfaces.rest;
 
+import com.horizon.ecotrack.platform.carbonfootprint.application.CalculationIncompleteException;
+import com.horizon.ecotrack.platform.carbonfootprint.application.ResourceConflictException;
 import com.horizon.ecotrack.platform.carbonfootprint.application.ResourceNotFoundException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
@@ -17,6 +20,29 @@ public class CarbonFootprintExceptionHandler {
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<Map<String, String>> notFound(ResourceNotFoundException ex) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(ResourceConflictException.class)
+    public ResponseEntity<Map<String, String>> conflict(ResourceConflictException ex) {
+        return error(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    /** 422 with every item that prevents the calculation (US-34). */
+    @ExceptionHandler(CalculationIncompleteException.class)
+    public ResponseEntity<Map<String, Object>> incomplete(CalculationIncompleteException ex) {
+        var pending = ex.getPending().stream().map(issue -> {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("reason", issue.reason().name());
+            if (issue.activityDataId() != null) item.put("activityDataId", issue.activityDataId());
+            if (issue.sourceName() != null) item.put("sourceName", issue.sourceName());
+            return item;
+        }).toList();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", "Unprocessable Content");
+        body.put("message", ex.getMessage());
+        body.put("period", ex.getPeriod());
+        body.put("pending", pending);
+        return ResponseEntity.status(422).body(body);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

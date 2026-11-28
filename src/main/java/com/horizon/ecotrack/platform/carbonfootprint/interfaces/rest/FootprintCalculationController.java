@@ -2,12 +2,12 @@ package com.horizon.ecotrack.platform.carbonfootprint.interfaces.rest;
 
 import com.horizon.ecotrack.platform.carbonfootprint.application.CalculateFootprintCommand;
 import com.horizon.ecotrack.platform.carbonfootprint.application.FootprintCalculationService;
-import com.horizon.ecotrack.platform.carbonfootprint.domain.model.FootprintScope;
 import com.horizon.ecotrack.platform.carbonfootprint.interfaces.rest.resource.CalculateFootprintRequest;
 import com.horizon.ecotrack.platform.carbonfootprint.interfaces.rest.resource.FootprintCalculationResponse;
 import com.horizon.ecotrack.platform.carbonfootprint.interfaces.rest.resource.FootprintResultsResponse;
 import com.horizon.ecotrack.platform.carbonfootprint.interfaces.rest.resource.HistoryEntryResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -24,35 +24,40 @@ public class FootprintCalculationController {
     public FootprintCalculationController(FootprintCalculationService service) { this.service = service; }
 
     @PostMapping
-    @Operation(summary = "Calculate the footprint of a period",
-            description = "Replaces the previous calculation of the same organization and period.")
+    @Operation(summary = "Calculate the footprint of a period (US-34)",
+            description = "Reads the activity data of the period from Emissions Management and applies the selected "
+                    + "emission factors. Previous calculations of the period are kept in the history.")
+    @ApiResponse(responseCode = "201", description = "Footprint calculated")
+    @ApiResponse(responseCode = "422", description = "The calculation cannot be completed; the pending items are listed")
     public ResponseEntity<FootprintCalculationResponse> calculate(@Valid @RequestBody CalculateFootprintRequest request) {
-        var items = request.items().stream()
-                .map(item -> new CalculateFootprintCommand.Item(item.activityDataId(), item.sourceName(),
-                        FootprintScope.valueOf(item.scope()), item.quantity(), item.unit(), item.emissionFactorId()))
-                .toList();
-        var calculation = service.calculate(new CalculateFootprintCommand(request.organizationId(), request.period(), items));
+        var calculation = service.calculate(new CalculateFootprintCommand(request.organizationId(), request.period()));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(calculation.getId()).toUri();
         return ResponseEntity.created(location).body(FootprintCalculationResponse.from(calculation));
     }
 
     @GetMapping
     @Operation(summary = "List the calculations of an organization, newest first, optionally for one period")
-    public List<FootprintCalculationResponse> list(@RequestParam("organizationId") String organizationId,
+    public List<FootprintCalculationResponse> list(@RequestParam("organizationId") Long organizationId,
                                                    @RequestParam(value = "period", required = false) String period) {
         return service.list(organizationId, period).stream().map(FootprintCalculationResponse::from).toList();
     }
 
+    @GetMapping("/latest")
+    @Operation(summary = "Get the latest calculation of each calculated period, with its items")
+    public List<FootprintCalculationResponse> latest(@RequestParam("organizationId") Long organizationId) {
+        return service.latestByPeriod(organizationId).stream().map(FootprintCalculationResponse::from).toList();
+    }
+
     @GetMapping("/results")
-    @Operation(summary = "Get the total and the results by scope of a period")
-    public FootprintResultsResponse results(@RequestParam("organizationId") String organizationId,
+    @Operation(summary = "Get the total and the results by scope of a period (US-35, US-36)")
+    public FootprintResultsResponse results(@RequestParam("organizationId") Long organizationId,
                                             @RequestParam("period") String period) {
         return FootprintResultsResponse.from(service.resultsOf(organizationId, period));
     }
 
     @GetMapping("/history")
-    @Operation(summary = "Get the history of calculations of an organization")
-    public List<HistoryEntryResponse> history(@RequestParam("organizationId") String organizationId) {
+    @Operation(summary = "Get the history of calculations of an organization, including recalculations (US-37)")
+    public List<HistoryEntryResponse> history(@RequestParam("organizationId") Long organizationId) {
         return service.history(organizationId).stream().map(HistoryEntryResponse::from).toList();
     }
 
