@@ -3,6 +3,7 @@ package com.horizon.ecotrack.platform.emissions.application;
 import com.horizon.ecotrack.platform.emissions.domain.model.ActivityData;
 import com.horizon.ecotrack.platform.emissions.domain.model.ActivityOrigin;
 import com.horizon.ecotrack.platform.emissions.domain.model.EmissionRules;
+import com.horizon.ecotrack.platform.emissions.domain.model.EmissionScope;
 import com.horizon.ecotrack.platform.emissions.domain.model.EmissionSource;
 import com.horizon.ecotrack.platform.emissions.domain.repository.ActivityDataRepository;
 import com.horizon.ecotrack.platform.emissions.domain.repository.EmissionSourceRepository;
@@ -22,8 +23,12 @@ public class ActivityDataService {
     }
 
     @Transactional(readOnly = true)
-    public List<ActivityData> list(String sourceId) {
-        return activities.findAll(sourceId == null ? null : EmissionRules.text(sourceId, "emissionSourceId", 36));
+    public List<ActivityData> list(Long organizationId, String sourceId, String period, EmissionScope scope) {
+        return activities.findAll(
+                organizationId == null ? null : EmissionRules.positiveId(organizationId, "organizationId"),
+                sourceId == null ? null : EmissionRules.text(sourceId, "emissionSourceId", 36),
+                period == null ? null : EmissionRules.period(period),
+                scope);
     }
 
     @Transactional(readOnly = true)
@@ -39,7 +44,11 @@ public class ActivityDataService {
     @Transactional
     public ActivityData update(String id, String sourceId, String period, BigDecimal quantity, String unit, ActivityOrigin origin) {
         ActivityData activity = get(id);
-        activity.changeDetails(source(sourceId), period, quantity, unit, origin);
+        EmissionSource newSource = source(sourceId);
+        if (!newSource.belongsTo(activity.getSource().getOrganizationId())) {
+            throw new IllegalArgumentException("Activity data cannot be moved to another organization");
+        }
+        activity.changeDetails(newSource, period, quantity, unit, origin);
         return activities.save(activity);
     }
 
