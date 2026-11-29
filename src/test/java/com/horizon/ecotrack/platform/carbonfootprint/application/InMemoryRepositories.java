@@ -80,6 +80,17 @@ public final class InMemoryRepositories {
         public Optional<ActivityDataSnapshot> activityDataById(String activityDataId) {
             return activities.stream().filter(a -> a.activityDataId().equals(activityDataId)).findFirst();
         }
+
+        /** Not used by Carbon Footprint Calculation. */
+        public Optional<EmissionSourceSnapshot> emissionSourceById(String emissionSourceId) {
+            return Optional.empty();
+        }
+
+        /** Not used by Carbon Footprint Calculation. */
+        public String registerActivityData(String emissionSourceId, String period, BigDecimal quantity, String unit,
+                                           String origin) {
+            throw new UnsupportedOperationException("Carbon Footprint Calculation does not register activity data");
+        }
     }
 
     /** Wires every service of the bounded context with in-memory adapters. Organization 1 is registered. */

@@ -3,6 +3,7 @@ package com.horizon.ecotrack.platform.emissions.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.horizon.ecotrack.platform.emissions.application.acl.EmissionsContextFacadeImpl;
 import com.horizon.ecotrack.platform.emissions.application.acl.ExternalOrganizationService;
 import com.horizon.ecotrack.platform.emissions.domain.model.ActivityOrigin;
 import com.horizon.ecotrack.platform.emissions.domain.model.EmissionScope;
@@ -77,5 +78,27 @@ class EmissionsServicesTest {
         activityService.delete(data.getId());
         sourceService.delete(boiler.getId());
         assertThat(sourceService.list(1L, null, null)).isEmpty();
+    }
+
+    @Test
+    void facadeRegistersImportedActivityDataWithItsOrigin() {
+        var facade = new EmissionsContextFacadeImpl(activityService, sourceService);
+        var boiler = sourceService.create(1L, "3", "Lima Plant", "Boiler", "Combustion", EmissionScope.SCOPE_1);
+
+        var source = facade.emissionSourceById(boiler.getId()).orElseThrow();
+        assertThat(source.organizationId()).isEqualTo(1L);
+        assertThat(source.scope()).isEqualTo("SCOPE_1");
+        assertThat(facade.emissionSourceById("missing")).isEmpty();
+
+        String id = facade.registerActivityData(boiler.getId(), "2026-10", new BigDecimal("120.5"), "m3", "CSV");
+        assertThat(activityService.get(id).getOrigin()).isEqualTo(ActivityOrigin.CSV);
+        assertThat(facade.activityDataOf(1L, "2026-10")).hasSize(1);
+
+        assertThatThrownBy(() -> facade.registerActivityData(boiler.getId(), "2026-13", BigDecimal.ONE, "m3", "API"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> facade.registerActivityData("missing", "2026-10", BigDecimal.ONE, "m3", "API"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> facade.registerActivityData(boiler.getId(), "2026-10", BigDecimal.ONE, "m3", "MANUAL"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }
