@@ -13,6 +13,7 @@ import com.horizon.ecotrack.platform.dataintegration.interfaces.rest.ActivityImp
 import com.horizon.ecotrack.platform.dataintegration.interfaces.rest.ApiKeyController;
 import com.horizon.ecotrack.platform.dataintegration.interfaces.rest.DataIntegrationExceptionHandler;
 import com.horizon.ecotrack.platform.dataintegration.interfaces.rest.ExternalActivityDataController;
+import com.horizon.ecotrack.platform.dataintegration.interfaces.rest.ExternalFootprintResultsController;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,8 @@ class DataIntegrationControllerTest {
         var context = new InMemoryDataIntegration.Context();
         mvc = MockMvcBuilders.standaloneSetup(new ActivityImportController(context.imports),
                         new ApiKeyController(context.apiKeys),
-                        new ExternalActivityDataController(context.apiKeys, context.imports))
+                        new ExternalActivityDataController(context.apiKeys, context.imports),
+                        new ExternalFootprintResultsController(context.apiKeys, context.footprintResults))
                 .setControllerAdvice(new DataIntegrationExceptionHandler()).build();
     }
 
@@ -104,5 +106,26 @@ class DataIntegrationControllerTest {
         mvc.perform(delete("/api/v1/api-keys/" + id)).andExpect(status().isNoContent());
         mvc.perform(get("/api/v1/external/activity-data").header("X-API-Key", key).param("period", "2026-11"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void externalSystemConsultsTheFootprintResultsOfItsOrganization() throws Exception {
+        String body = mvc.perform(post("/api/v1/api-keys").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"organizationId\":1,\"name\":\"BI tool\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String key = body.replaceAll("^.*\"key\":\"([^\"]+)\".*$", "$1");
+
+        mvc.perform(get("/api/v1/external/footprint-results")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/external/footprint-results").header("X-API-Key", key))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].period").value("2026-10"))
+                .andExpect(jsonPath("$[0].unit").value("kgCO2e"));
+        mvc.perform(get("/api/v1/external/footprint-results/2026-09").header("X-API-Key", key))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalEmissions").value(1500));
+        mvc.perform(get("/api/v1/external/footprint-results/2026-01").header("X-API-Key", key))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/external/footprint-results/2026-1").header("X-API-Key", key))
+                .andExpect(status().isBadRequest());
     }
 }

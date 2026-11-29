@@ -1,11 +1,13 @@
 package com.horizon.ecotrack.platform.dataintegration.application;
 
+import com.horizon.ecotrack.platform.dataintegration.application.acl.ExternalCarbonFootprintService;
 import com.horizon.ecotrack.platform.dataintegration.application.acl.ExternalEmissionsService;
 import com.horizon.ecotrack.platform.dataintegration.application.acl.ExternalOrganizationService;
 import com.horizon.ecotrack.platform.dataintegration.domain.model.ApiKey;
 import com.horizon.ecotrack.platform.dataintegration.domain.model.ImportBatch;
 import com.horizon.ecotrack.platform.dataintegration.domain.repository.ApiKeyRepository;
 import com.horizon.ecotrack.platform.dataintegration.domain.repository.ImportBatchRepository;
+import com.horizon.ecotrack.platform.carbonfootprint.interfaces.acl.CarbonFootprintContextFacade;
 import com.horizon.ecotrack.platform.emissions.interfaces.acl.EmissionsContextFacade;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -80,9 +82,30 @@ public final class InMemoryDataIntegration {
         }
     }
 
+    /** Stand-in for the published contract of Carbon Footprint Calculation. */
+    public static final class CarbonFootprint implements CarbonFootprintContextFacade {
+        private final List<FootprintResult> results = new ArrayList<>();
+
+        /** Adds a calculated period; the latest added is returned first, like the real facade. */
+        public CarbonFootprint add(Long organizationId, String period, String total) {
+            results.add(0, new FootprintResult("calc-" + period, organizationId, period, CLOCK.instant(),
+                    new BigDecimal(total), new BigDecimal(total), BigDecimal.ZERO, BigDecimal.ZERO));
+            return this;
+        }
+
+        public Optional<FootprintResult> resultOf(Long organizationId, String period) {
+            return results.stream().filter(r -> r.organizationId().equals(organizationId) && r.period().equals(period)).findFirst();
+        }
+
+        public List<FootprintResult> resultsOf(Long organizationId) {
+            return results.stream().filter(r -> r.organizationId().equals(organizationId)).toList();
+        }
+    }
+
     /**
      * Wires the services with in-memory adapters. Organizations 1 and 2 are registered; sources
-     * src-boiler and src-grid belong to organization 1 and src-other to organization 2.
+     * src-boiler and src-grid belong to organization 1 and src-other to organization 2. Organization 1 has
+     * calculated footprints for 2026-09 and 2026-10, and organization 2 for 2026-10.
      */
     public static final class Context {
         public final Batches batches = new Batches();
@@ -96,5 +119,11 @@ public final class InMemoryDataIntegration {
         public final ActivityImportService imports = new ActivityImportService(batches,
                 new ExternalEmissionsService(emissions), organizations, CLOCK);
         public final ApiKeyService apiKeys = new ApiKeyService(keys, organizations, CLOCK);
+        public final CarbonFootprint carbonFootprint = new CarbonFootprint()
+                .add(1L, "2026-09", "1500")
+                .add(1L, "2026-10", "1200")
+                .add(2L, "2026-10", "999");
+        public final FootprintResultsQueryService footprintResults =
+                new FootprintResultsQueryService(new ExternalCarbonFootprintService(carbonFootprint));
     }
 }
