@@ -1,12 +1,13 @@
 package com.horizon.ecotrack.platform.analytics.domain.repository;
 
 import com.horizon.ecotrack.platform.analytics.domain.model.EnvironmentalIndicator;
-import java.util.List;
 
-public interface EnvironmentalIndicatorRepository {
-    EnvironmentalIndicator save(EnvironmentalIndicator indicator);
+public interface EnvironmentalIndicatorRepository
+        extends EnvironmentalIndicatorReader {
 
-    List<EnvironmentalIndicator> findByOrganizationId(Long organizationId);
+    EnvironmentalIndicator save(
+            EnvironmentalIndicator indicator
+    );
 
     long count();
 }

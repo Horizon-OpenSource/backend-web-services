@@ -7,6 +7,7 @@ import com.horizon.ecotrack.platform.analytics.domain.model.ReportingPeriod;
 import com.horizon.ecotrack.platform.analytics.domain.repository.EnvironmentalIndicatorRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 
 /**
  * Loads demonstration indicators for organization 1 (Andina Export S.A.C.) when the table is empty, so Analytics
@@ -14,6 +15,10 @@ import org.springframework.stereotype.Component;
  * no Scope 3 result (partial data), February is complete and March has no results (empty state).
  */
 @Component
+@ConditionalOnProperty(
+        name = "ecotrack.analytics.demo-data.enabled",
+        havingValue = "true"
+)
 class AnalyticsDemoDataLoader implements CommandLineRunner {
     private static final Long DEMO_ORGANIZATION_ID = 1L;
 

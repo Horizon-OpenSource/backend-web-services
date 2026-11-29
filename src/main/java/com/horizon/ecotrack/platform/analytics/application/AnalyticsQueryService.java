@@ -9,7 +9,7 @@ import com.horizon.ecotrack.platform.analytics.domain.model.queries.ComparePerio
 import com.horizon.ecotrack.platform.analytics.domain.model.queries.GetDashboardQuery;
 import com.horizon.ecotrack.platform.analytics.domain.model.queries.GetReportsHistoryQuery;
 import com.horizon.ecotrack.platform.analytics.domain.model.queries.GetSummaryQuery;
-import com.horizon.ecotrack.platform.analytics.domain.repository.EnvironmentalIndicatorRepository;
+import com.horizon.ecotrack.platform.analytics.domain.repository.EnvironmentalIndicatorReader;
 import com.horizon.ecotrack.platform.analytics.domain.repository.SustainabilityReportRepository;
 import java.util.Comparator;
 import java.util.List;
@@ -19,10 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional(readOnly = true)
 public class AnalyticsQueryService {
-    private final EnvironmentalIndicatorRepository indicators;
+    private final EnvironmentalIndicatorReader indicators;
     private final SustainabilityReportRepository reports;
 
-    public AnalyticsQueryService(EnvironmentalIndicatorRepository indicators, SustainabilityReportRepository reports) {
+    public AnalyticsQueryService(
+            EnvironmentalIndicatorReader indicators,
+            SustainabilityReportRepository reports
+    ) {
         this.indicators = indicators;
         this.reports = reports;
     }

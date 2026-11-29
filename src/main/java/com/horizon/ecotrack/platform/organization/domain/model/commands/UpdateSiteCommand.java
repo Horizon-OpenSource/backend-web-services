@@ -1,18 +1,23 @@
 package com.horizon.ecotrack.platform.organization.domain.model.commands;
 
 /**
- * Command to update an existing site.
+ * Command to update an existing organization site.
  *
  * @author Javier Tello Murga
  */
 public record UpdateSiteCommand(
+        Long organizationId,
         Long siteId,
         String name,
         String location,
         boolean active
 ) {
-
     public UpdateSiteCommand {
+        if (organizationId == null || organizationId <= 0) {
+            throw new IllegalArgumentException(
+                    "A valid organization ID is required"
+            );
+        }
 
         if (siteId == null || siteId <= 0) {
             throw new IllegalArgumentException(

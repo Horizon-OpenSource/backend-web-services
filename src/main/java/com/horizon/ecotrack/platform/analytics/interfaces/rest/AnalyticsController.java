@@ -36,6 +36,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+@org.springframework.security.access.prepost.PreAuthorize("denyAll()")
 @RestController
 @RequestMapping("/api/v1/analytics")
 @CrossOrigin(origins = "http://localhost:4200")
@@ -53,6 +54,7 @@ public class AnalyticsController {
     @GetMapping("/dashboard")
     @Operation(summary = "Get every indicator of an organization",
             description = "Returns the emissions of each scope and period, ordered by period and scope.")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.owns(#organizationId)")
     public List<EnvironmentalIndicatorResource> getDashboard(@RequestParam("organizationId") Long organizationId) {
         return queryService.handle(new GetDashboardQuery(organizationId)).stream()
                 .map(AnalyticsResourceAssembler::toResourceFrom)
@@ -63,6 +65,7 @@ public class AnalyticsController {
     @Operation(summary = "Get the total and the emissions by scope of each period",
             description = "Without a period, every period with results is returned. With a period, a summary is "
                     + "always returned and hasData is false when the period has no results.")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.owns(#organizationId)")
     public List<PeriodSummaryResource> getSummary(@RequestParam("organizationId") Long organizationId,
                                                   @RequestParam(value = "period", required = false) String period) {
         var query = new GetSummaryQuery(organizationId, period == null ? null : ReportingPeriod.of(period));
@@ -72,6 +75,7 @@ public class AnalyticsController {
     @GetMapping("/comparison")
     @Operation(summary = "Compare the emissions of two periods")
     @ApiResponse(responseCode = "422", description = "One of the periods has no results")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.owns(#organizationId)")
     public PeriodComparisonResource comparePeriods(@RequestParam("organizationId") Long organizationId,
                                                    @RequestParam("from") String from,
                                                    @RequestParam("to") String to) {
@@ -82,6 +86,7 @@ public class AnalyticsController {
     @PostMapping("/reports/consolidated")
     @Operation(summary = "Generate a consolidated report with every period that has results")
     @ApiResponse(responseCode = "422", description = "The organization has no results to report")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SUSTAINABILITY_LEAD') and @tenantAccess.owns(#request.organizationId())")
     public ResponseEntity<SustainabilityReportResource> generateConsolidatedReport(
             @Valid @RequestBody GenerateConsolidatedReportRequest request) {
         var report = commandService.handle(new GenerateConsolidatedReportCommand(request.organizationId()));
@@ -91,6 +96,7 @@ public class AnalyticsController {
     @PostMapping("/reports/period")
     @Operation(summary = "Generate a report for one period")
     @ApiResponse(responseCode = "422", description = "The period has no results to report")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','SUSTAINABILITY_LEAD') and @tenantAccess.owns(#request.organizationId())")
     public ResponseEntity<SustainabilityReportResource> generateReportByPeriod(
             @Valid @RequestBody GenerateReportByPeriodRequest request) {
         var command = new GenerateReportByPeriodCommand(request.organizationId(),
@@ -100,6 +106,7 @@ public class AnalyticsController {
 
     @GetMapping("/reports")
     @Operation(summary = "List the reports of an organization, newest first, optionally for one period")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.owns(#organizationId)")
     public List<SustainabilityReportResource> getReportsHistory(
             @RequestParam("organizationId") Long organizationId,
             @RequestParam(value = "period", required = false) String period) {
@@ -112,6 +119,7 @@ public class AnalyticsController {
     @GetMapping("/reports/{reportId}/download")
     @Operation(summary = "Download a report as a CSV file", description = "Marks the report as DOWNLOADED.")
     @ApiResponse(responseCode = "404", description = "The report is not available")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.report(#reportId)")
     public ResponseEntity<byte[]> downloadReport(@PathVariable("reportId") Long reportId) {
         byte[] csv = commandService.handle(new DownloadReportCommand(reportId));
         return ResponseEntity.ok()

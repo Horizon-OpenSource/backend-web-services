@@ -9,7 +9,7 @@ import com.horizon.ecotrack.platform.analytics.domain.model.SustainabilityReport
 import com.horizon.ecotrack.platform.analytics.domain.model.commands.DownloadReportCommand;
 import com.horizon.ecotrack.platform.analytics.domain.model.commands.GenerateConsolidatedReportCommand;
 import com.horizon.ecotrack.platform.analytics.domain.model.commands.GenerateReportByPeriodCommand;
-import com.horizon.ecotrack.platform.analytics.domain.repository.EnvironmentalIndicatorRepository;
+import com.horizon.ecotrack.platform.analytics.domain.repository.EnvironmentalIndicatorReader;
 import com.horizon.ecotrack.platform.analytics.domain.repository.SustainabilityReportRepository;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -22,12 +22,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReportCommandService {
     private static final String CSV_BOM = "﻿";
 
-    private final EnvironmentalIndicatorRepository indicators;
+    private final EnvironmentalIndicatorReader indicators;
     private final SustainabilityReportRepository reports;
     private final ApplicationEventPublisher events;
 
-    public ReportCommandService(EnvironmentalIndicatorRepository indicators, SustainabilityReportRepository reports,
-                                ApplicationEventPublisher events) {
+    public ReportCommandService(
+            EnvironmentalIndicatorReader indicators,
+            SustainabilityReportRepository reports,
+            ApplicationEventPublisher events
+    ) {
         this.indicators = indicators;
         this.reports = reports;
         this.events = events;

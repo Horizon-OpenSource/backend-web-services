@@ -1,51 +1,92 @@
 package com.horizon.ecotrack.platform.carbonfootprint.application;
 
+import com.horizon.ecotrack.platform.carbonfootprint.application.acl.ExternalEmissionsService;
+import com.horizon.ecotrack.platform.carbonfootprint.application.acl.ExternalOrganizationService;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.model.ActivityLine;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.model.ActivityQuantity;
-import com.horizon.ecotrack.platform.carbonfootprint.domain.model.CarbonRules;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.model.EmissionFactor;
+import com.horizon.ecotrack.platform.carbonfootprint.domain.model.FactorAssignment;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.model.FootprintCalculation;
+import com.horizon.ecotrack.platform.carbonfootprint.domain.model.PendingIssue;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.model.ReportingPeriod;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.repository.EmissionFactorRepository;
+import com.horizon.ecotrack.platform.carbonfootprint.domain.repository.FactorAssignmentRepository;
 import com.horizon.ecotrack.platform.carbonfootprint.domain.repository.FootprintCalculationRepository;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Official carbon footprint calculation (US-34 to US-37). The backend reads the activity data
+ * from Emissions Management, applies the selected factors and keeps every calculation as history.
+ */
 @Service
 public class FootprintCalculationService {
     private final FootprintCalculationRepository calculations;
     private final EmissionFactorRepository factors;
+    private final FactorAssignmentRepository assignments;
+    private final ExternalEmissionsService emissions;
+    private final ExternalOrganizationService organizations;
 
-    public FootprintCalculationService(FootprintCalculationRepository calculations, EmissionFactorRepository factors) {
+    public FootprintCalculationService(FootprintCalculationRepository calculations, EmissionFactorRepository factors,
+                                       FactorAssignmentRepository assignments, ExternalEmissionsService emissions,
+                                       ExternalOrganizationService organizations) {
         this.calculations = calculations;
         this.factors = factors;
+        this.assignments = assignments;
+        this.emissions = emissions;
+        this.organizations = organizations;
     }
 
+    /**
+     * Calculates a period. It is all-or-nothing: when a record has no factor or an incompatible
+     * one, nothing is saved and every pending item is reported.
+     */
     @Transactional
     public FootprintCalculation calculate(CalculateFootprintCommand command) {
-        String organizationId = CarbonRules.text(command.organizationId(), "organizationId", 36);
+        Long organizationId = validOrganization(command.organizationId());
         ReportingPeriod period = ReportingPeriod.of(command.period());
-        if (command.items() == null || command.items().isEmpty()) {
-            throw new IllegalArgumentException("at least one activity record is required to calculate");
+        organizations.ensureOrganizationExists(organizationId);
+
+        var activities = emissions.activityDataOf(organizationId, period.value());
+        if (activities.isEmpty()) {
+            throw new CalculationIncompleteException(period.value(), List.of(PendingIssue.noActivityData()));
         }
+
+        Map<String, FactorAssignment> assignmentByActivity = assignments.findAll(organizationId).stream()
+                .collect(Collectors.toMap(FactorAssignment::getActivityDataId, Function.identity()));
+        Map<String, EmissionFactor> factorCache = new LinkedHashMap<>();
+        List<PendingIssue> pending = new ArrayList<>();
         List<ActivityLine> lines = new ArrayList<>();
-        for (CalculateFootprintCommand.Item item : command.items()) {
-            String factorId = CarbonRules.text(item.emissionFactorId(), "emissionFactorId", 36);
-            EmissionFactor factor = factors.findById(factorId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Emission factor not found: " + factorId));
-            lines.add(new ActivityLine(item.activityDataId(), item.sourceName(), item.scope(),
-                    new ActivityQuantity(item.quantity(), item.unit()), factor));
+
+        for (var activity : activities) {
+            FactorAssignment assignment = assignmentByActivity.get(activity.activityDataId());
+            EmissionFactor factor = assignment == null ? null : factorCache.computeIfAbsent(
+                    assignment.getEmissionFactorId(), id -> factors.findById(id).orElse(null));
+            if (factor == null) {
+                pending.add(new PendingIssue(PendingIssue.Reason.MISSING_FACTOR, activity.activityDataId(), activity.sourceName()));
+            } else if (!factor.isCompatibleWith(activity.scope(), activity.unit())) {
+                pending.add(new PendingIssue(PendingIssue.Reason.INCOMPATIBLE_FACTOR, activity.activityDataId(), activity.sourceName()));
+            } else {
+                lines.add(new ActivityLine(activity.activityDataId(), activity.sourceName(), activity.scope(),
+                        new ActivityQuantity(activity.quantity(), activity.unit()), factor));
+            }
         }
-        FootprintCalculation calculation = FootprintCalculation.calculate(organizationId, period, lines);
-        calculations.findAll(organizationId, period.value()).forEach(calculations::delete);
-        return calculations.save(calculation);
+        if (!pending.isEmpty()) {
+            throw new CalculationIncompleteException(period.value(), pending);
+        }
+        return calculations.save(FootprintCalculation.calculate(String.valueOf(organizationId), period, lines));
     }
 
+    /** Every calculation of an organization, newest first, optionally for one period. */
     @Transactional(readOnly = true)
-    public List<FootprintCalculation> list(String organizationId, String period) {
-        return calculations.findAll(validOrganization(organizationId), period == null ? null : ReportingPeriod.of(period).value());
+    public List<FootprintCalculation> list(Long organizationId, String period) {
+        return calculations.findAll(key(organizationId), period == null ? null : ReportingPeriod.of(period).value());
     }
 
     @Transactional(readOnly = true)
@@ -53,22 +94,42 @@ public class FootprintCalculationService {
         return calculations.findById(id).orElseThrow(() -> new ResourceNotFoundException("Footprint calculation not found"));
     }
 
+    /** Latest calculation of a period (US-35, US-36). */
     @Transactional(readOnly = true)
-    public FootprintCalculation resultsOf(String organizationId, String period) {
-        return calculations.findAll(validOrganization(organizationId), ReportingPeriod.of(period).value()).stream()
+    public FootprintCalculation resultsOf(Long organizationId, String period) {
+        return calculations.findAll(key(organizationId), ReportingPeriod.of(period).value()).stream()
                 .findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("No calculation found for period " + period));
     }
 
+    /** Latest calculation of each calculated period, most recent period first (US-37). */
     @Transactional(readOnly = true)
-    public List<FootprintCalculation> history(String organizationId) {
-        return calculations.findAll(validOrganization(organizationId), null);
+    public List<FootprintCalculation> latestByPeriod(Long organizationId) {
+        Map<String, FootprintCalculation> latest = new LinkedHashMap<>();
+        calculations.findAll(key(organizationId), null)
+                .forEach(calculation -> latest.putIfAbsent(calculation.getPeriod().value(), calculation));
+        return latest.values().stream()
+                .sorted((a, b) -> b.getPeriod().value().compareTo(a.getPeriod().value()))
+                .toList();
+    }
+
+    /** Every calculation of an organization, newest first, including recalculations (US-37). */
+    @Transactional(readOnly = true)
+    public List<FootprintCalculation> history(Long organizationId) {
+        return calculations.findAll(key(organizationId), null);
     }
 
     @Transactional
     public void delete(String id) { calculations.delete(get(id)); }
 
-    private String validOrganization(String organizationId) {
-        return CarbonRules.text(organizationId, "organizationId", 36);
+    private static Long validOrganization(Long organizationId) {
+        if (organizationId == null || organizationId <= 0) {
+            throw new IllegalArgumentException("organizationId must be a positive number");
+        }
+        return organizationId;
+    }
+
+    private static String key(Long organizationId) {
+        return String.valueOf(validOrganization(organizationId));
     }
 }

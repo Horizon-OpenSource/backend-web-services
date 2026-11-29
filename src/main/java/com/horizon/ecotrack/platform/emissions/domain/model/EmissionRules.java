@@ -35,6 +35,11 @@ public final class EmissionRules {
         return value;
     }
 
+    public static Long positiveId(Long value, String field) {
+        if (value == null || value <= 0) throw new IllegalArgumentException(field + " must be a positive number");
+        return value;
+    }
+
     public static <T> T required(T value, String field) {
         if (Objects.isNull(value)) throw new IllegalArgumentException(field + " is required");
         return value;

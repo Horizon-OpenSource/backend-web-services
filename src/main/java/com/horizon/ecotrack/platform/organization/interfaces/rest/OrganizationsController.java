@@ -1,14 +1,17 @@
 package com.horizon.ecotrack.platform.organization.interfaces.rest;
 
+import com.horizon.ecotrack.platform.iam.application.internal.services.AccountView;
+import com.horizon.ecotrack.platform.iam.application.internal.services.OrganizationOnboardingService;
+
 import com.horizon.ecotrack.platform.organization.application.commandservices.OrganizationCommandService;
 import com.horizon.ecotrack.platform.organization.application.queryservices.OrganizationQueryService;
-import com.horizon.ecotrack.platform.organization.domain.model.queries.GetAllOrganizationsQuery;
 import com.horizon.ecotrack.platform.organization.domain.model.queries.GetOrganizationByIdQuery;
 import com.horizon.ecotrack.platform.organization.interfaces.rest.resources.*;
 import com.horizon.ecotrack.platform.organization.interfaces.rest.transform.*;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
 
 import java.net.URI;
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.NoSuchElementException;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,40 +30,70 @@ public class OrganizationsController {
 
     private final OrganizationCommandService commandService;
     private final OrganizationQueryService queryService;
+    private final OrganizationOnboardingService onboardingService;
 
     public OrganizationsController(
             OrganizationCommandService commandService,
-            OrganizationQueryService queryService
+            OrganizationQueryService queryService,
+            OrganizationOnboardingService onboardingService
     ) {
+
         this.commandService = commandService;
         this.queryService = queryService;
+        this.onboardingService = onboardingService;
     }
 
     @PostMapping
     @Operation(summary = "Register organization")
     public ResponseEntity<OrganizationResource> create(
+            @AuthenticationPrincipal AccountView account,
             @Valid @RequestBody CreateOrganizationResource request
     ) {
-        var command = CreateOrganizationCommandFromResourceAssembler
-                .toCommandFromResource(request);
 
-        var saved = commandService.handle(command);
+        var command =
+                CreateOrganizationCommandFromResourceAssembler
+                        .toCommandFromResource(request);
 
-        var resource = OrganizationResourceFromEntityAssembler
-                .toResourceFromEntity(saved);
+        var saved = onboardingService.registerOrganization(
+                account.id(),
+                command
+        );
+
+        var resource =
+                OrganizationResourceFromEntityAssembler
+                        .toResourceFromEntity(saved);
 
         return ResponseEntity
-                .created(URI.create("/api/v1/organizations/" + saved.getId()))
+                .created(
+                        URI.create(
+                                "/api/v1/organizations/"
+                                        + saved.getId()
+                        )
+                )
                 .body(resource);
     }
 
     @GetMapping
-    @Operation(summary = "List organizations")
-    public List<OrganizationResource> list() {
+    @Operation(summary = "List organizations of the authenticated user")
+    public List<OrganizationResource> list(
+            @AuthenticationPrincipal AccountView account
+    ) {
+
+        if (account.organizationId() == null) {
+            return List.of();
+        }
+
         return queryService
-                .handle(new GetAllOrganizationsQuery())
+                .handle(
+                        new GetOrganizationByIdQuery(
+                                account.organizationId()
+                        )
+                )
+                .map(
+                        OrganizationResourceFromEntityAssembler
+                                ::toResourceFromEntity
+                )
                 .stream()
-                .map(OrganizationResourceFromEntityAssembler::toResourceFromEntity)
                 .toList();
     }
 
@@ -68,11 +102,21 @@ public class OrganizationsController {
     public ResponseEntity<OrganizationResource> getById(
             @PathVariable Long organizationId
     ) {
+
         return queryService
-                .handle(new GetOrganizationByIdQuery(organizationId))
-                .map(OrganizationResourceFromEntityAssembler::toResourceFromEntity)
+                .handle(
+                        new GetOrganizationByIdQuery(
+                                organizationId
+                        )
+                )
+                .map(
+                        OrganizationResourceFromEntityAssembler
+                                ::toResourceFromEntity
+                )
                 .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseGet(() ->
+                        ResponseEntity.notFound().build()
+                );
     }
 
     @PatchMapping("/{organizationId}")
@@ -81,16 +125,31 @@ public class OrganizationsController {
             @PathVariable Long organizationId,
             @Valid @RequestBody UpdateOrganizationResource request
     ) {
-        var current = queryService
-                .handle(new GetOrganizationByIdQuery(organizationId))
-                .orElseThrow(() -> new NoSuchElementException(
-                        "Organization not found: " + organizationId
-                ));
 
-        var command = UpdateOrganizationCommandFromResourceAssembler
-                .toCommandFromResource(organizationId, request, current);
+        var current = queryService
+                .handle(
+                        new GetOrganizationByIdQuery(
+                                organizationId
+                        )
+                )
+                .orElseThrow(() ->
+                        new NoSuchElementException(
+                                "Organization not found: "
+                                        + organizationId
+                        )
+                );
+
+        var command =
+                UpdateOrganizationCommandFromResourceAssembler
+                        .toCommandFromResource(
+                                organizationId,
+                                request,
+                                current
+                        );
 
         return OrganizationResourceFromEntityAssembler
-                .toResourceFromEntity(commandService.handle(command));
+                .toResourceFromEntity(
+                        commandService.handle(command)
+                );
     }
 }
