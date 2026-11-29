@@ -166,6 +166,7 @@ Data Integration brings activity data from outside EcoTrack: CSV files uploaded 
 | `/api/v1/api-keys` | POST | Issue an API key; the key is shown only in this response |
 | `/api/v1/api-keys/{apiKeyId}` | DELETE | Revoke an API key |
 | `/api/v1/external/activity-data` | POST, GET `?period=` (header `X-API-Key`) | An external system sends or consults activity data |
+| `/api/v1/external/footprint-results` | GET, GET `/{period}` (header `X-API-Key`) | An external system consults the official carbon footprint results (TS-03) |
 
 CSV file (comma or semicolon; with semicolon the quantity may use a decimal comma):
 
@@ -188,3 +189,4 @@ Business rules:
 - A row is rejected when its period is not `YYYY-MM`, its quantity is not positive, a column is missing, its emission source does not belong to the organization, or it repeats the source and period of a previous row. Valid rows are still imported, and the status of the import is `COMPLETED`, `PARTIALLY_COMPLETED` or `REJECTED`.
 - The preview applies the same rules and does not register anything.
 - Only the SHA-256 hash of an API key is stored. A revoked key answers 401, and a key only reaches the data of its own organization.
+- Footprint results are read through `CarbonFootprintContextFacade` (latest calculation of each period, in kgCO2e). A period without results answers 404.
