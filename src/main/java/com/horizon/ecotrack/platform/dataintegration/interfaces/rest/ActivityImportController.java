@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 /** CSV import of activity data (US-41). */
+@org.springframework.security.access.prepost.PreAuthorize("denyAll()")
 @RestController
 @RequestMapping("/api/v1/activity-imports")
 @Tag(name = "Activity imports", description = "Data Integration: preview and import of activity data from CSV files")
@@ -27,6 +28,7 @@ public class ActivityImportController {
 
     @GetMapping(value = "/template", produces = "text/csv")
     @Operation(summary = "Download the CSV template with the required header")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.member()")
     public ResponseEntity<String> template() {
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"activity-data-template.csv\"")
@@ -41,6 +43,7 @@ public class ActivityImportController {
     @ApiResponse(responseCode = "400", description = "The file is not a CSV file")
     @ApiResponse(responseCode = "404", description = "Organization not found")
     @ApiResponse(responseCode = "422", description = "The file does not have the required structure")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','ENVIRONMENTAL_ANALYST') and @tenantAccess.owns(#organizationId)")
     public ImportPreviewResource preview(@RequestParam("organizationId") Long organizationId,
                                          @RequestParam("file") MultipartFile file) throws IOException {
         return ImportPreviewResource.from(service.preview(organizationId, file.getOriginalFilename(), content(file)));
@@ -53,6 +56,7 @@ public class ActivityImportController {
     @ApiResponse(responseCode = "400", description = "The file is not a CSV file")
     @ApiResponse(responseCode = "404", description = "Organization not found")
     @ApiResponse(responseCode = "422", description = "The file does not have the required structure; nothing was imported")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','ENVIRONMENTAL_ANALYST') and @tenantAccess.owns(#organizationId)")
     public ResponseEntity<ImportBatchResource> importFile(@RequestParam("organizationId") Long organizationId,
                                                           @RequestParam("file") MultipartFile file) throws IOException {
         var batch = service.importCsv(organizationId, file.getOriginalFilename(), content(file));
@@ -61,6 +65,7 @@ public class ActivityImportController {
 
     @GetMapping
     @Operation(summary = "List the imports of an organization, the most recent first")
+    @org.springframework.security.access.prepost.PreAuthorize("@tenantAccess.owns(#organizationId)")
     public List<ImportBatchResource> history(@RequestParam("organizationId") Long organizationId) {
         return service.history(organizationId).stream().map(ImportBatchResource::from).toList();
     }

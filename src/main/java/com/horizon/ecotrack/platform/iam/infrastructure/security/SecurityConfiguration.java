@@ -23,6 +23,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.List;
 
 @Configuration
+@org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 public class SecurityConfiguration {
 
     @Bean
@@ -36,7 +37,7 @@ public class SecurityConfiguration {
                 .csrf(AbstractHttpConfigurer::disable)
 
                 .cors(cors -> cors.configurationSource(
-                        corsConfigurationSource()
+                        corsConfigurationSource(environment)
                 ))
 
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -152,6 +153,38 @@ public class SecurityConfiguration {
                             "/api/v1/iam/users/*/role"
                     ).hasRole("ADMIN");
 
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/external/activity-data"
+                    ).permitAll();
+
+                    auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/external/activity-data",
+                            "/api/v1/external/footprint-results",
+                            "/api/v1/external/footprint-results/*"
+                    ).permitAll();
+
+                    auth.requestMatchers(
+                            "/api/v1/emission-sources",
+                            "/api/v1/emission-sources/**",
+                            "/api/v1/activity-data",
+                            "/api/v1/activity-data/**",
+                            "/api/v1/emission-factors",
+                            "/api/v1/emission-factors/**",
+                            "/api/v1/factor-assignments",
+                            "/api/v1/factor-assignments/**",
+                            "/api/v1/footprint-calculations",
+                            "/api/v1/footprint-calculations/**",
+                            "/api/v1/reduction-goals",
+                            "/api/v1/reduction-goals/**",
+                            "/api/v1/analytics/**",
+                            "/api/v1/activity-imports",
+                            "/api/v1/activity-imports/**",
+                            "/api/v1/api-keys",
+                            "/api/v1/api-keys/**"
+                    ).authenticated();
+
                     auth.anyRequest().denyAll();
                 })
 
@@ -163,12 +196,20 @@ public class SecurityConfiguration {
         return http.build();
     }
 
-    private CorsConfigurationSource corsConfigurationSource() {
+    private CorsConfigurationSource corsConfigurationSource(Environment environment) {
 
         var config = new CorsConfiguration();
 
         config.setAllowedOrigins(
-                List.of("http://localhost:4200")
+                java.util.Arrays.stream(
+                    environment.getProperty(
+                            "ecotrack.cors.allowed-origins",
+                            "http://localhost:4200"
+                    ).split(",")
+                )
+                .map(String::trim)
+                .filter(origin -> !origin.isBlank())
+                .toList()
         );
 
         config.setAllowedMethods(
@@ -186,9 +227,11 @@ public class SecurityConfiguration {
                 List.of(
                         "Authorization",
                         "Content-Type",
-                        "Accept"
+                        "Accept", "X-API-Key"
                 )
         );
+
+        config.setExposedHeaders(List.of("Location", "Content-Disposition"));
 
         var source =
                 new UrlBasedCorsConfigurationSource();
