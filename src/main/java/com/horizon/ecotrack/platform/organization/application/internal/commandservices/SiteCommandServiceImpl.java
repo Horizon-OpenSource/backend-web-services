@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.NoSuchElementException;
 
+import com.horizon.ecotrack.platform.organization.application.internal.services.OrganizationActivityService;
 /**
  * Handles write operations for organization sites.
  *
@@ -25,12 +26,16 @@ public class SiteCommandServiceImpl implements SiteCommandService {
 
     private final OrganizationRepository organizationRepository;
 
+    private final OrganizationActivityService activityService;
+
     public SiteCommandServiceImpl(
             SiteRepository siteRepository,
-            OrganizationRepository organizationRepository
+            OrganizationRepository organizationRepository,
+            OrganizationActivityService activityService
     ) {
         this.siteRepository = siteRepository;
         this.organizationRepository = organizationRepository;
+        this.activityService = activityService;
     }
 
     @Override
@@ -46,7 +51,15 @@ public class SiteCommandServiceImpl implements SiteCommandService {
                 command.active()
         );
 
-        return siteRepository.save(site);
+        var saved = siteRepository.save(site);
+
+        activityService.register(
+                saved.getOrganizationId(),
+                "SITE_CREATED",
+                "Added new site: " + saved.getName()
+        );
+
+        return saved;
     }
 
     @Override
@@ -64,7 +77,15 @@ public class SiteCommandServiceImpl implements SiteCommandService {
                 command.active()
         );
 
-        return siteRepository.save(site);
+        var saved = siteRepository.save(site);
+
+        activityService.register(
+                saved.getOrganizationId(),
+                "SITE_UPDATED",
+                "Updated site: " + saved.getName()
+        );
+
+        return saved;
     }
 
     @Override

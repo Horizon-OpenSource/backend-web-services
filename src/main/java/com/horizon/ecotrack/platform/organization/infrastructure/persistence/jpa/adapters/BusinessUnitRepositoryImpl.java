@@ -5,6 +5,8 @@ import com.horizon.ecotrack.platform.organization.domain.repositories.BusinessUn
 import com.horizon.ecotrack.platform.organization.infrastructure.persistence.jpa.entities.BusinessUnitPersistenceEntity;
 import com.horizon.ecotrack.platform.organization.infrastructure.persistence.jpa.repositories.BusinessUnitPersistenceRepository;
 
+import com.horizon.ecotrack.platform.organization.infrastructure.persistence.jpa.repositories.SitePersistenceRepository;
+
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -15,11 +17,14 @@ public class BusinessUnitRepositoryImpl
         implements BusinessUnitRepository {
 
     private final BusinessUnitPersistenceRepository repository;
+    private final SitePersistenceRepository sitePersistenceRepository;
 
     public BusinessUnitRepositoryImpl(
-            BusinessUnitPersistenceRepository repository
+            BusinessUnitPersistenceRepository repository,
+            SitePersistenceRepository sitePersistenceRepository
     ) {
         this.repository = repository;
+        this.sitePersistenceRepository = sitePersistenceRepository;
     }
 
     @Override
@@ -30,6 +35,11 @@ public class BusinessUnitRepositoryImpl
         entity.setId(unit.getId());
         entity.setOrganizationId(unit.getOrganizationId());
         entity.setSiteId(unit.getSiteId());
+        entity.setSite(
+                sitePersistenceRepository.getReferenceById(
+                        unit.getSiteId()
+                )
+        );
         entity.setName(unit.getName());
         entity.setCode(unit.getCode());
         entity.setResponsible(unit.getResponsible());

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.NoSuchElementException;
 
+import com.horizon.ecotrack.platform.organization.application.internal.services.OrganizationActivityService;
+
 @Service
 public class BusinessUnitCommandServiceImpl
         implements BusinessUnitCommandService {
@@ -21,15 +23,18 @@ public class BusinessUnitCommandServiceImpl
     private final BusinessUnitRepository businessUnitRepository;
     private final OrganizationRepository organizationRepository;
     private final SiteRepository siteRepository;
+    private final OrganizationActivityService activityService;
 
     public BusinessUnitCommandServiceImpl(
             BusinessUnitRepository businessUnitRepository,
             OrganizationRepository organizationRepository,
-            SiteRepository siteRepository
+            SiteRepository siteRepository,
+            OrganizationActivityService activityService
     ) {
         this.businessUnitRepository = businessUnitRepository;
         this.organizationRepository = organizationRepository;
         this.siteRepository = siteRepository;
+        this.activityService = activityService;
     }
 
     @Override
@@ -53,7 +58,15 @@ public class BusinessUnitCommandServiceImpl
                 command.active()
         );
 
-        return businessUnitRepository.save(unit);
+        var saved = businessUnitRepository.save(unit);
+
+        activityService.register(
+                saved.getOrganizationId(),
+                "BUSINESS_UNIT_CREATED",
+                "Added business unit: " + saved.getName()
+        );
+
+        return saved;
     }
 
     @Override
@@ -79,7 +92,15 @@ public class BusinessUnitCommandServiceImpl
                 command.active()
         );
 
-        return businessUnitRepository.save(unit);
+        var saved = businessUnitRepository.save(unit);
+
+        activityService.register(
+                saved.getOrganizationId(),
+                "BUSINESS_UNIT_UPDATED",
+                "Updated business unit: " + saved.getName()
+        );
+
+        return saved;
     }
 
     @Override
@@ -98,6 +119,11 @@ public class BusinessUnitCommandServiceImpl
         }
 
         businessUnitRepository.deleteById(unit.getId());
+        activityService.register(
+                unit.getOrganizationId(),
+                "BUSINESS_UNIT_DELETED",
+                "Deleted business unit: " + unit.getName()
+        );
     }
 
     private void validateOrganization(Long organizationId) {
