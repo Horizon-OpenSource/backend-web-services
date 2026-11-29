@@ -42,6 +42,11 @@ public class EmissionFactor {
         this.source = validSource;
     }
 
+    /** A factor can be applied to activity data of the same scope and unit. */
+    public boolean isCompatibleWith(FootprintScope activityScope, String activityUnit) {
+        return scope == activityScope && activityUnit != null && unit.equalsIgnoreCase(activityUnit.strip());
+    }
+
     public CarbonEmissions emissionsFor(ActivityQuantity quantity) {
         CarbonRules.required(quantity, "quantity");
         if (!unit.equalsIgnoreCase(quantity.unit())) {

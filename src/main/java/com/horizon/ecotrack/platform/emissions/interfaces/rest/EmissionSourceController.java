@@ -4,6 +4,10 @@ import com.horizon.ecotrack.platform.emissions.application.EmissionSourceService
 import com.horizon.ecotrack.platform.emissions.domain.model.EmissionScope;
 import com.horizon.ecotrack.platform.emissions.interfaces.rest.resource.EmissionSourceRequest;
 import com.horizon.ecotrack.platform.emissions.interfaces.rest.resource.EmissionSourceResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
@@ -13,33 +17,50 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 @RestController
 @RequestMapping("/api/v1/emission-sources")
+@Tag(name = "Emission sources", description = "Emissions Management: sources of greenhouse gas emissions at each facility")
 public class EmissionSourceController {
     private final EmissionSourceService service;
     public EmissionSourceController(EmissionSourceService service) { this.service = service; }
 
     @GetMapping
-    public List<EmissionSourceResponse> list(@RequestParam(value = "scope", required = false) EmissionScope scope) {
-        return service.list(scope).stream().map(EmissionSourceResponse::from).toList();
+    @Operation(summary = "List emission sources", description = "Every filter is optional and they are combined.")
+    public List<EmissionSourceResponse> list(
+            @Parameter(description = "Organization that owns the sources") @RequestParam(value = "organizationId", required = false) Long organizationId,
+            @Parameter(description = "SCOPE_1, SCOPE_2 or SCOPE_3") @RequestParam(value = "scope", required = false) EmissionScope scope,
+            @Parameter(description = "Facility of the organization") @RequestParam(value = "facilityId", required = false) String facilityId) {
+        return service.list(organizationId, scope, facilityId).stream().map(EmissionSourceResponse::from).toList();
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Get an emission source")
+    @ApiResponse(responseCode = "404", description = "Emission source not found")
     public EmissionSourceResponse get(@PathVariable("id") String id) {
         return EmissionSourceResponse.from(service.get(id));
     }
 
     @PostMapping
+    @Operation(summary = "Register an emission source", description = "The organization must exist in Organization Management.")
+    @ApiResponse(responseCode = "201", description = "Emission source registered")
+    @ApiResponse(responseCode = "400", description = "Invalid data")
+    @ApiResponse(responseCode = "404", description = "Organization not found")
     public ResponseEntity<EmissionSourceResponse> create(@Valid @RequestBody EmissionSourceRequest request) {
-        var source = service.create(request.facilityId(), request.facilityName(), request.name(), request.type(), EmissionScope.valueOf(request.scope()));
+        var source = service.create(request.organizationId(), request.facilityId(), request.facilityName(), request.name(),
+                request.type(), EmissionScope.valueOf(request.scope()));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(source.getId()).toUri();
         return ResponseEntity.created(location).body(EmissionSourceResponse.from(source));
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Replace the editable data of an emission source", description = "The organization cannot be changed.")
     public EmissionSourceResponse update(@PathVariable("id") String id, @Valid @RequestBody EmissionSourceRequest request) {
-        return EmissionSourceResponse.from(service.update(id, request.facilityId(), request.facilityName(), request.name(), request.type(), EmissionScope.valueOf(request.scope())));
+        return EmissionSourceResponse.from(service.update(id, request.organizationId(), request.facilityId(),
+                request.facilityName(), request.name(), request.type(), EmissionScope.valueOf(request.scope())));
     }
 
     @DeleteMapping("/{id}")
+    @Operation(summary = "Delete an emission source")
+    @ApiResponse(responseCode = "204", description = "Emission source deleted")
+    @ApiResponse(responseCode = "409", description = "The source still has activity data")
     public ResponseEntity<Void> delete(@PathVariable("id") String id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

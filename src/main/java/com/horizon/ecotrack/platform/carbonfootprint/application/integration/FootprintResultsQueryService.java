@@ -16,7 +16,7 @@ import java.util.Map;
  *
  * @author Javier Tello Murga
  */
-@Service
+@Service("carbonFootprintResultsQueryService")
 @Transactional(readOnly = true)
 public class FootprintResultsQueryService {
 

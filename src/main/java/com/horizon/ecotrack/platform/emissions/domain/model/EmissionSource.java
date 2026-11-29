@@ -4,13 +4,15 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Aggregate root representing a source at a facility. */
+/** Aggregate root representing a source at a facility of an organization. */
 @Entity
 @Table(name = "emission_sources")
 public class EmissionSource {
     @Id
     @Column(length = 36, nullable = false, updatable = false)
     private String id;
+    @Column(name = "organization_id", nullable = false)
+    private Long organizationId;
     @Column(nullable = false, length = 128)
     private String facilityId;
     @Column(nullable = false, length = 120)
@@ -27,9 +29,11 @@ public class EmissionSource {
 
     protected EmissionSource() {}
 
-    public EmissionSource(String facilityId, String facilityName, String name, String type, EmissionScope scope) {
+    public EmissionSource(Long organizationId, String facilityId, String facilityName, String name, String type,
+                          EmissionScope scope) {
         this.id = UUID.randomUUID().toString();
         this.createdAt = Instant.now();
+        this.organizationId = EmissionRules.positiveId(organizationId, "organizationId");
         changeDetails(facilityId, facilityName, name, type, scope);
     }
 
@@ -47,6 +51,8 @@ public class EmissionSource {
     }
 
     public String getId() { return id; }
+    public Long getOrganizationId() { return organizationId; }
+    public boolean belongsTo(Long organizationId) { return this.organizationId.equals(organizationId); }
     public String getFacilityId() { return facilityId; }
     public String getFacilityName() { return facilityName; }
     public String getName() { return name; }

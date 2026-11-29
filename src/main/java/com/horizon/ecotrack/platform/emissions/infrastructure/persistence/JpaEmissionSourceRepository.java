@@ -12,8 +12,8 @@ class JpaEmissionSourceRepository implements EmissionSourceRepository {
     private final SpringDataEmissionSourceRepository data;
     JpaEmissionSourceRepository(SpringDataEmissionSourceRepository data) { this.data = data; }
     @Override public Optional<EmissionSource> findById(String id) { return data.findById(id); }
-    @Override public List<EmissionSource> findAll(EmissionScope scope) {
-        return scope == null ? data.findAll() : data.findByScope(scope);
+    @Override public List<EmissionSource> findAll(Long organizationId, EmissionScope scope, String facilityId) {
+        return data.search(organizationId, scope, facilityId);
     }
     @Override public EmissionSource save(EmissionSource source) { return data.save(source); }
     @Override public void delete(EmissionSource source) { data.delete(source); data.flush(); }
