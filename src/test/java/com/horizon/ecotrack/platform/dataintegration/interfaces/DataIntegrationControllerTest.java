@@ -60,7 +60,7 @@ class DataIntegrationControllerTest {
                 .andExpect(jsonPath("$.channel").value("CSV"))
                 .andExpect(jsonPath("$.acceptedRows").value(1));
         mvc.perform(get("/api/v1/activity-imports").param("organizationId", "1"))
-                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("0.sourceName").value("october.csv"));
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].sourceName").value("october.csv"));
     }
 
     @Test
