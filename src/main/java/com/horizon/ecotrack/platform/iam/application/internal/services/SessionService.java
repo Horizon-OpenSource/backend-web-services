@@ -50,7 +50,7 @@ public class SessionService {
             throw invalidCredentials();
         }
 
-        var account = accounts.findByEmail(
+        var account = accounts.findLockedByEmail(
                 email.trim().toLowerCase(Locale.ROOT)
         );
 

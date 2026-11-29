@@ -51,7 +51,7 @@ class SessionServiceTest {
                 1L
         );
 
-        when(accounts.findByEmail("test@example.com"))
+        when(accounts.findLockedByEmail("test@example.com"))
                 .thenReturn(Optional.of(account));
 
         when(accounts.findById(1L))

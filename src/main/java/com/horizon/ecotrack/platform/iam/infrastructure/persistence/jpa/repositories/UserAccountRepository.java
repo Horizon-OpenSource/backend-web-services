@@ -17,6 +17,12 @@ public interface UserAccountRepository
 
     Optional<UserAccount> findByEmail(String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserAccount u where u.email = :email")
+    Optional<UserAccount> findLockedByEmail(
+            @Param("email") String email
+    );
+
     boolean existsByEmail(String email);
 
     List<UserAccount> findAllByOrganizationId(

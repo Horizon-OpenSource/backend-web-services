@@ -126,6 +126,32 @@ public class SecurityConfiguration {
                         );
                     });
 
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/auth/forgot-password",
+                            "/api/v1/auth/reset-password"
+                    ).permitAll();
+
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/iam/invitations/accept"
+                    ).authenticated();
+
+                    auth.requestMatchers(
+                            HttpMethod.POST,
+                            "/api/v1/iam/invitations"
+                    ).hasRole("ADMIN");
+
+                    auth.requestMatchers(
+                            HttpMethod.GET,
+                            "/api/v1/iam/users"
+                    ).hasRole("ADMIN");
+
+                    auth.requestMatchers(
+                            HttpMethod.PATCH,
+                            "/api/v1/iam/users/*/role"
+                    ).hasRole("ADMIN");
+
                     auth.anyRequest().denyAll();
                 })
 
