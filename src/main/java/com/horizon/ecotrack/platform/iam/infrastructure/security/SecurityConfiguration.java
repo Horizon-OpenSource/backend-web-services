@@ -97,6 +97,35 @@ public class SecurityConfiguration {
 
                     // Other business endpoints remain blocked
                     // until tenant and role authorization is added.
+                    auth.requestMatchers(
+                            "/api/v1/organizations",
+                            "/api/v1/organizations/**"
+                    ).access((authentication, context) -> {
+
+                        var current = authentication.get();
+
+                        var request = context.getRequest();
+
+                        String path = request.getRequestURI()
+                                .substring(
+                                        request.getContextPath().length()
+                                );
+
+                        boolean allowed = current != null
+                                && current.isAuthenticated()
+                                && current.getPrincipal()
+                                    instanceof com.horizon.ecotrack.platform.iam.application.internal.services.AccountView account
+                                && OrganizationAccessPolicy.allows(
+                                        account,
+                                        request.getMethod(),
+                                        path
+                                );
+
+                        return new org.springframework.security.authorization.AuthorizationDecision(
+                                allowed
+                        );
+                    });
+
                     auth.anyRequest().denyAll();
                 })
 
