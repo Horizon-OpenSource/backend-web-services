@@ -151,3 +151,40 @@ Business rules:
 - **Progress (US-40)** uses the latest official result of Carbon Footprint Calculation, read through `CarbonFootprintContextFacade`: 0% at the baseline and 100% when the emissions reach the target. It is `null` while the organization has no calculated period.
 - The completion of a plan is the share of its initiatives with status `COMPLETED`.
 - Analytics & Reports reads the goals and their progress through `GoalsContextFacade`.
+
+## Data Integration API
+
+Data Integration brings activity data from outside EcoTrack: CSV files uploaded by a user (US-41) and requests of external business systems with an API key. It does not have its own copy of the activity data: valid rows are registered in Emissions Management through `EmissionsContextFacade`, with origin `CSV` or `API`. Each import is kept as an `ImportBatch` with the accepted rows and the rejected rows with their reason.
+
+| Resource | Methods | Use |
+| --- | --- | --- |
+| `/api/v1/activity-imports/template` | GET | Download the CSV template |
+| `/api/v1/activity-imports/preview` | POST (multipart: `organizationId`, `file`) | Validate a file without importing it (US-41) |
+| `/api/v1/activity-imports` | POST (multipart: `organizationId`, `file`) | Import the valid rows (US-41) |
+| `/api/v1/activity-imports?organizationId=` | GET | Import history |
+| `/api/v1/api-keys?organizationId=` | GET | API keys of the organization, without their secret |
+| `/api/v1/api-keys` | POST | Issue an API key; the key is shown only in this response |
+| `/api/v1/api-keys/{apiKeyId}` | DELETE | Revoke an API key |
+| `/api/v1/external/activity-data` | POST, GET `?period=` (header `X-API-Key`) | An external system sends or consults activity data |
+
+CSV file (comma or semicolon; with semicolon the quantity may use a decimal comma):
+
+```csv
+emissionSourceId,period,quantity,unit
+6f1c0c1e-0000-0000-0000-000000000001,2026-10,1250.5,m3
+```
+
+External system:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/external/activity-data \
+  -H "X-API-Key: eco_..." -H "Content-Type: application/json" \
+  -d '{"records":[{"emissionSourceId":"6f1c0c1e-...","period":"2026-10","quantity":900,"unit":"kWh"}]}'
+```
+
+Business rules:
+
+- If the file is empty or the header is not `emissionSourceId,period,quantity,unit`, nothing is imported (422).
+- A row is rejected when its period is not `YYYY-MM`, its quantity is not positive, a column is missing, its emission source does not belong to the organization, or it repeats the source and period of a previous row. Valid rows are still imported, and the status of the import is `COMPLETED`, `PARTIALLY_COMPLETED` or `REJECTED`.
+- The preview applies the same rules and does not register anything.
+- Only the SHA-256 hash of an API key is stored. A revoked key answers 401, and a key only reaches the data of its own organization.
