@@ -6,6 +6,7 @@ RESTful Web Services for EcoTrack, developed with Java and Spring Boot by the Ho
 | --- | --- | --- |
 | Emissions Management | `emissions` | `/api/v1/emission-sources`, `/api/v1/activity-data` |
 | Carbon Footprint Calculation | `carbonfootprint` | `/api/v1/emission-factors`, `/api/v1/factor-assignments`, `/api/v1/footprint-calculations` |
+| Goals and Reduction Plans | `goals` | `/api/v1/reduction-goals` |
 | Organization Management | `organization` | `/api/v1/organizations` |
 | Analytics & Reports | `analytics` | `/api/v1/analytics` |
 
@@ -113,3 +114,40 @@ How the official calculation works:
 Other bounded contexts (Analytics & Reports, Goals & Reduction Plans) read the official results through `CarbonFootprintContextFacade` (`resultOf`, `resultsOf`), which returns the total and the emissions of each scope in kgCO2e.
 
 The optional `ecotrack.carbon-footprint.demo-data=true` property loads illustrative emission factors into an empty database. It is disabled by default; register the official factors of the organization through the API.
+
+## Goals and Reduction Plans API
+
+A reduction goal is the aggregate root: its reduction plans and environmental initiatives belong to it, so every operation returns the whole goal with its plans, initiatives and progress.
+
+| Resource | Methods | User Stories |
+| --- | --- | --- |
+| `/api/v1/reduction-goals?organizationId=` | GET | US-22, US-40 |
+| `/api/v1/reduction-goals` | POST | US-21 |
+| `/api/v1/reduction-goals/{goalId}` | GET, PUT, DELETE | US-23, US-25 |
+| `/api/v1/reduction-goals/{goalId}/status` | PATCH (`ACTIVE`, `AT_RISK`, `ACHIEVED`) | US-24 |
+| `/api/v1/reduction-goals/{goalId}/plans` | POST | US-38 |
+| `/api/v1/reduction-goals/{goalId}/plans/{planId}` | DELETE | US-38 |
+| `/api/v1/reduction-goals/{goalId}/plans/{planId}/initiatives` | POST | US-39 |
+| `/api/v1/reduction-goals/{goalId}/plans/{planId}/initiatives/{initiativeId}` | DELETE | US-39 |
+| `/api/v1/reduction-goals/{goalId}/plans/{planId}/initiatives/{initiativeId}/status` | PATCH (`PLANNED`, `IN_PROGRESS`, `COMPLETED`) | US-40 |
+
+Register a goal:
+
+```json
+{
+  "organizationId": 1,
+  "name": "Reduce total emissions 20% by 2027",
+  "indicator": "TOTAL_EMISSIONS",
+  "baselineValue": 12000,
+  "targetValue": 9600,
+  "targetDate": "2027-12-31"
+}
+```
+
+Business rules:
+
+- The indicator is the total footprint or one scope (`TOTAL_EMISSIONS`, `SCOPE_1`, `SCOPE_2`, `SCOPE_3`). Values are in kgCO2e; the target must be lower than the baseline and the target date must be in the future.
+- The organization must exist in Organization Management (validated through `OrganizationsContextFacade`).
+- **Progress (US-40)** uses the latest official result of Carbon Footprint Calculation, read through `CarbonFootprintContextFacade`: 0% at the baseline and 100% when the emissions reach the target. It is `null` while the organization has no calculated period.
+- The completion of a plan is the share of its initiatives with status `COMPLETED`.
+- Analytics & Reports reads the goals and their progress through `GoalsContextFacade`.
