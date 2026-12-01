@@ -23,7 +23,7 @@ public final class OrganizationPersistenceAssembler {
                 entity.getContactEmail(),
                 entity.getPhone(),
                 entity.getActiveUsers()
-        );
+        ).changePlan(entity.getPlan() == null ? "basic" : entity.getPlan());
     }
 
     public static OrganizationPersistenceEntity toPersistenceFromDomain(
@@ -43,6 +43,7 @@ public final class OrganizationPersistenceAssembler {
         entity.setContactEmail(organization.getContactEmail());
         entity.setPhone(organization.getPhone());
         entity.setActiveUsers(organization.getActiveUsers());
+        entity.setPlan(organization.getPlan());
 
         return entity;
     }

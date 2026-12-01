@@ -23,6 +23,15 @@ public class Organization extends AbstractDomainAggregateRoot<Organization> {
     private String contactEmail;
     private String phone;
     private Integer activeUsers;
+    private String plan = "basic";
+
+    public Organization changePlan(String plan) {
+        if (plan == null || !java.util.Set.of("basic", "pro", "enterprise").contains(plan)) {
+            throw new IllegalArgumentException("Invalid subscription plan");
+        }
+        this.plan = plan;
+        return this;
+    }
 
     public Organization(
             String name,
