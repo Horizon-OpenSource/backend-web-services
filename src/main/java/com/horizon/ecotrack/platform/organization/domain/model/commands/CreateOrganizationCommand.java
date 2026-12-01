@@ -16,9 +16,22 @@ public record CreateOrganizationCommand(
         String country,
         String contactEmail,
         String phone,
-        Integer activeUsers
+        Integer activeUsers,
+        String plan
 ) {
+    // Compatibility with existing callers and tests.
+    public CreateOrganizationCommand(String name, String industry, String addressLine1,
+            String addressLine2, String city, String stateProvince, String postalCode,
+            String country, String contactEmail, String phone, Integer activeUsers) {
+        this(name, industry, addressLine1, addressLine2, city, stateProvince, postalCode,
+                country, contactEmail, phone, activeUsers, "basic");
+    }
+
     public CreateOrganizationCommand {
+        plan = plan == null ? "basic" : plan;
+        if (!java.util.Set.of("basic", "pro", "enterprise").contains(plan)) {
+            throw new IllegalArgumentException("Invalid subscription plan");
+        }
 
         validateRequired(name, "Organization name");
         validateRequired(industry, "Industry");

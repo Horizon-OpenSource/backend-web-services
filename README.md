@@ -190,3 +190,7 @@ Business rules:
 - The preview applies the same rules and does not register anything.
 - Only the SHA-256 hash of an API key is stored. A revoked key answers 401, and a key only reaches the data of its own organization.
 - Footprint results are read through `CarbonFootprintContextFacade` (latest calculation of each period, in kgCO2e). A period without results answers 404.
+
+## Academic plan selection
+
+The organization stores a plan identifier (`basic`, `pro`, or `enterprise`). Registration accepts `plan` in `POST /api/v1/organizations`; legacy clients and existing rows without a plan resolve to Basic. The organization's own administrator can change the plan with `PATCH /api/v1/organizations/{organizationId}/plan` and body `{"plan":"pro"}`. A plan change preserves the organization identifier and existing related data and records a `PLAN_CHANGED` activity. Invalid plans are rejected. Plans are academic selections, not paid subscriptions; commercial quotas and entitlements are not enforced. Test locally before deploying.

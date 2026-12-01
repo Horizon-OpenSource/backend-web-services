@@ -17,7 +17,7 @@ public final class OrganizationAccessPolicy {
             Pattern.compile(
                     "^/api/v1/organizations/([1-9][0-9]*)"
                     + "(?:/(?:sites|business-units)"
-                    + "(?:/[1-9][0-9]*)?|/activities)?$"
+                    + "(?:/[1-9][0-9]*)?|/activities|/plan)?$"
             );
 
     private OrganizationAccessPolicy() {
@@ -66,6 +66,10 @@ public final class OrganizationAccessPolicy {
         if (!account.organizationId()
                 .equals(requestedOrganizationId)) {
             return false;
+        }
+
+        if (path.endsWith("/plan")) {
+            return "PATCH".equals(method) && account.role() == Role.ADMIN;
         }
 
         if ("GET".equals(method)) {

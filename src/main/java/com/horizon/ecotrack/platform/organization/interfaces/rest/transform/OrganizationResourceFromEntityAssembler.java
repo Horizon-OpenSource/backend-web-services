@@ -22,7 +22,8 @@ public final class OrganizationResourceFromEntityAssembler {
                 organization.getCountry(),
                 organization.getContactEmail(),
                 organization.getPhone(),
-                organization.getActiveUsers()
+                organization.getActiveUsers(),
+                organization.getPlan()
         );
     }
 }

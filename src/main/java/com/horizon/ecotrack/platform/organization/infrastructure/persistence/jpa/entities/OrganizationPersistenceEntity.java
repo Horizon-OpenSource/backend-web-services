@@ -46,4 +46,8 @@ public class OrganizationPersistenceEntity {
 
     @Column(nullable = false)
     private Integer activeUsers;
+
+    // Nullable for existing installations; the domain defaults legacy rows to Basic.
+    @Column(length = 16)
+    private String plan;
 }

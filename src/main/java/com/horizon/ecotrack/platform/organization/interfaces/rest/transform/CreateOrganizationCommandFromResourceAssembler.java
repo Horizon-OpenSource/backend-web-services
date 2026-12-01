@@ -21,7 +21,8 @@ public final class CreateOrganizationCommandFromResourceAssembler {
                 resource.country(),
                 resource.contactEmail(),
                 resource.phone(),
-                resource.activeUsers()
+                resource.activeUsers(),
+                resource.plan()
         );
     }
 }
