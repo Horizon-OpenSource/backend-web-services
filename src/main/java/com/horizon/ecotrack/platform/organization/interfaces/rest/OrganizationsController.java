@@ -119,6 +119,21 @@ public class OrganizationsController {
                 );
     }
 
+    @PatchMapping("/{organizationId}/plan")
+    @Operation(summary = "Change academic organization plan (administrator only)")
+    public OrganizationResource changePlan(
+            @PathVariable Long organizationId,
+            @Valid @RequestBody ChangePlanResource request
+    ) {
+        return OrganizationResourceFromEntityAssembler.toResourceFromEntity(
+                commandService.changePlan(organizationId, request.plan()));
+    }
+
+    public record ChangePlanResource(
+            @jakarta.validation.constraints.NotBlank
+            @jakarta.validation.constraints.Pattern(regexp = "basic|pro|enterprise") String plan
+    ) {}
+
     @PatchMapping("/{organizationId}")
     @Operation(summary = "Update organization profile")
     public OrganizationResource update(

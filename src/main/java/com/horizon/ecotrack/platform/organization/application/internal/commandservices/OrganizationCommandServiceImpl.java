@@ -45,7 +45,7 @@ public class OrganizationCommandServiceImpl
                 command.contactEmail(),
                 command.phone(),
                 command.activeUsers()
-        );
+        ).changePlan(command.plan());
 
         var saved = repository.save(organization);
 
@@ -55,6 +55,19 @@ public class OrganizationCommandServiceImpl
                 "Registered organization: " + saved.getName()
         );
 
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public Organization changePlan(Long organizationId, String plan) {
+        var organization = repository.findById(organizationId)
+                .orElseThrow(() -> new NoSuchElementException("Organization not found: " + organizationId));
+        String previous = organization.getPlan();
+        organization.changePlan(plan);
+        if (previous.equals(plan)) return organization;
+        var saved = repository.save(organization);
+        activityService.register(organizationId, "PLAN_CHANGED", "Plan changed: " + previous + " -> " + plan);
         return saved;
     }
 

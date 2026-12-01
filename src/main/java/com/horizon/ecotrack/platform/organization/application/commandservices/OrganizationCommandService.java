@@ -8,4 +8,5 @@ import com.horizon.ecotrack.platform.organization.domain.model.commands.UpdateOr
 public interface OrganizationCommandService {
     Organization handle(CreateOrganizationCommand command);
     Organization handle(UpdateOrganizationCommand command);
+    Organization changePlan(Long organizationId, String plan);
 }
